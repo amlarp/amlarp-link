@@ -14,16 +14,24 @@ function setup() {
 }
 
 function checkMail() {
-  const start = Number(PropertiesService.getScriptProperties().getProperty('START'));
+  const props = PropertiesService.getScriptProperties();
+  const start = Number(props.getProperty('START'));
+  const replied = JSON.parse(props.getProperty('REPLIED') || '[]'); // thread IDs already answered
   const label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
-  const threads = GmailApp.search(`from:${WATCH_SENDER} is:unread -label:${LABEL} newer_than:2d`, 0, 3);
+  const threads = GmailApp.search(`from:${WATCH_SENDER} is:unread newer_than:2d`, 0, 10);
   for (const thread of threads) {
+    // Max 1 auto-reply per thread: skip any thread already answered.
+    if (replied.includes(thread.getId()) ||
+        thread.getLabels().some(l => l.getName() === LABEL)) continue;
     const msgs = thread.getMessages().filter(m =>
       m.isUnread() && m.getFrom().toLowerCase().includes(WATCH_SENDER) && m.getDate().getTime() > start);
-    if (msgs.length === 0) { thread.addLabel(label); continue; }
+    if (msgs.length === 0) continue;
     Utilities.sleep((60 + Math.floor(Math.random() * 31)) * 1000); // random 60-90 s
     msgs[msgs.length - 1].reply(REPLY_TEXT);
     thread.markRead();
     thread.addLabel(label);
+    replied.push(thread.getId());
+    props.setProperty('REPLIED', JSON.stringify(replied.slice(-500)));
+    return; // one reply per run keeps each run well under the 6-minute limit
   }
 }
