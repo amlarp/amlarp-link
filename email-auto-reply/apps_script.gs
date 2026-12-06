@@ -21,7 +21,11 @@ function checkMail() {
   const threads = GmailApp.search(`from:${WATCH_SENDER} is:unread newer_than:2d`, 0, 10);
   for (const thread of threads) {
     // Max 1 auto-reply per thread: skip any thread already answered.
-    if (replied.includes(thread.getId()) ||
+    const me = Session.getEffectiveUser().getEmail().toLowerCase();
+    const alreadyReplied = thread.getMessages().some(m =>
+      m.getFrom().toLowerCase().includes(me) &&
+      m.getPlainBody().trim().toLowerCase().startsWith(REPLY_TEXT));
+    if (alreadyReplied || replied.includes(thread.getId()) ||
         thread.getLabels().some(l => l.getName() === LABEL)) continue;
     const msgs = thread.getMessages().filter(m =>
       m.isUnread() && m.getFrom().toLowerCase().includes(WATCH_SENDER) && m.getDate().getTime() > start);
