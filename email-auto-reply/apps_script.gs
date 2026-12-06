@@ -14,28 +14,36 @@ function setup() {
 }
 
 function checkMail() {
-  const props = PropertiesService.getScriptProperties();
-  const start = Number(props.getProperty('START'));
-  const replied = JSON.parse(props.getProperty('REPLIED') || '[]'); // thread IDs already answered
-  const label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
-  const threads = GmailApp.search(`from:${WATCH_SENDER} is:unread newer_than:2d`, 0, 10);
-  for (const thread of threads) {
-    // Max 1 auto-reply per thread: skip any thread already answered.
+  // Only one run at a time. Runs fire every minute but each waits 60-90 s,
+  // so without this lock overlapping runs all answer the same email.
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const start = Number(props.getProperty('START'));
+    const replied = JSON.parse(props.getProperty('REPLIED') || '[]');
+    const label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
     const me = Session.getEffectiveUser().getEmail().toLowerCase();
-    const alreadyReplied = thread.getMessages().some(m =>
-      m.getFrom().toLowerCase().includes(me) &&
-      m.getPlainBody().trim().toLowerCase().startsWith(REPLY_TEXT));
-    if (alreadyReplied || replied.includes(thread.getId()) ||
-        thread.getLabels().some(l => l.getName() === LABEL)) continue;
-    const msgs = thread.getMessages().filter(m =>
-      m.isUnread() && m.getFrom().toLowerCase().includes(WATCH_SENDER) && m.getDate().getTime() > start);
-    if (msgs.length === 0) continue;
-    Utilities.sleep((60 + Math.floor(Math.random() * 31)) * 1000); // random 60-90 s
-    msgs[msgs.length - 1].reply(REPLY_TEXT);
-    thread.markRead();
-    thread.addLabel(label);
-    replied.push(thread.getId());
-    props.setProperty('REPLIED', JSON.stringify(replied.slice(-500)));
-    return; // one reply per run keeps each run well under the 6-minute limit
+    const threads = GmailApp.search(`from:${WATCH_SENDER} is:unread newer_than:2d`, 0, 10);
+    for (const thread of threads) {
+      const alreadyReplied = thread.getMessages().some(m =>
+        m.getFrom().toLowerCase().includes(me) &&
+        m.getPlainBody().trim().toLowerCase().startsWith(REPLY_TEXT));
+      if (alreadyReplied || replied.includes(thread.getId()) ||
+          thread.getLabels().some(l => l.getName() === LABEL)) continue;
+      const msgs = thread.getMessages().filter(m =>
+        m.isUnread() && m.getFrom().toLowerCase().includes(WATCH_SENDER) && m.getDate().getTime() > start);
+      if (msgs.length === 0) continue;
+      // Claim the thread before waiting, so nothing else can answer it.
+      replied.push(thread.getId());
+      props.setProperty('REPLIED', JSON.stringify(replied.slice(-500)));
+      thread.addLabel(label);
+      Utilities.sleep((60 + Math.floor(Math.random() * 31)) * 1000);
+      msgs[msgs.length - 1].reply(REPLY_TEXT);
+      thread.markRead();
+      return;
+    }
+  } finally {
+    lock.releaseLock();
   }
 }
