@@ -1,6 +1,6 @@
 # Email auto-reply
 
-Replies "y" to any new email from `WATCH_SENDER` (default: misiumajos@gmail.com), after a random 60–90 second wait. Python standard library only, nothing to install.
+Replies "send all" to any new email from `WATCH_SENDER` (default: misiumajos@gmail.com), after a random 60–90 second wait. Python standard library only, nothing to install.
 
 ## Run (Windows PowerShell)
 ```powershell

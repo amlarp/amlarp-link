@@ -1,5 +1,5 @@
 """
-Gmail auto-reply: when an email from WATCH_SENDER arrives, reply "y".
+Gmail auto-reply: when an email from WATCH_SENDER arrives, reply "send all".
 
 Setup:
   1. Turn on 2-Step Verification on the Gmail account.
@@ -8,7 +8,7 @@ Setup:
        GMAIL_USER=<your gmail address>
        GMAIL_APP_PASSWORD=<16-char app password>
        WATCH_SENDER=<address to watch>     (optional, defaults to misiumajos@gmail.com)
-       REPLY_TEXT=y                        (optional)
+       REPLY_TEXT="send all"                 (optional)
        POLL_SECONDS=60                     (optional)
        DELAY_MIN=60 / DELAY_MAX=90         (optional, random wait before each reply)
 """
@@ -25,7 +25,7 @@ from email.utils import parseaddr
 GMAIL_USER = os.environ.get("GMAIL_USER", "")
 APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "")
 WATCH_SENDER = os.environ.get("WATCH_SENDER", "misiumajos@gmail.com").lower()
-REPLY_TEXT = os.environ.get("REPLY_TEXT", "y")
+REPLY_TEXT = os.environ.get("REPLY_TEXT", "send all")
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "60"))
 DELAY_MIN = int(os.environ.get("DELAY_MIN", "60"))
 DELAY_MAX = int(os.environ.get("DELAY_MAX", "90"))
