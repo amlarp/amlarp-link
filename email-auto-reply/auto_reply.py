@@ -7,13 +7,15 @@ Setup:
   3. Set env vars, then run:  python auto_reply.py
        GMAIL_USER=<your gmail address>
        GMAIL_APP_PASSWORD=<16-char app password>
-       WATCH_SENDER=<address to watch>     (optional, defaults to GMAIL_USER)
+       WATCH_SENDER=<address to watch>     (optional, defaults to misiumajos@gmail.com)
        REPLY_TEXT=y                        (optional)
        POLL_SECONDS=60                     (optional)
+       DELAY_MIN=60 / DELAY_MAX=90         (optional, random wait before each reply)
 """
 import email
 import imaplib
 import os
+import random
 import smtplib
 import sys
 import time
@@ -22,9 +24,11 @@ from email.utils import parseaddr
 
 GMAIL_USER = os.environ.get("GMAIL_USER", "")
 APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "")
-WATCH_SENDER = os.environ.get("WATCH_SENDER", GMAIL_USER).lower()
+WATCH_SENDER = os.environ.get("WATCH_SENDER", "misiumajos@gmail.com").lower()
 REPLY_TEXT = os.environ.get("REPLY_TEXT", "y")
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "60"))
+DELAY_MIN = int(os.environ.get("DELAY_MIN", "60"))
+DELAY_MAX = int(os.environ.get("DELAY_MAX", "90"))
 
 # Marker header on our own replies so we never reply to them (prevents a loop
 # when the watched sender is your own address).
@@ -62,6 +66,9 @@ def check_once():
             imap.store(num, "+FLAGS", "\\Seen")
             if sender != WATCH_SENDER or headers.get(MARKER):
                 continue
+            wait = random.randint(DELAY_MIN, DELAY_MAX)
+            print(f"New mail: {headers.get('Subject', '(no subject)')}. Replying in {wait}s.", flush=True)
+            time.sleep(wait)
             send_reply(headers)
             print(f"Replied '{REPLY_TEXT}' to: {headers.get('Subject', '(no subject)')}", flush=True)
 
